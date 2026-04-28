@@ -1,6 +1,7 @@
 #!/usr/bin/env python
 # coding: utf-8
 
+import functools
 import os, sys
 import torch
 
@@ -195,7 +196,7 @@ if __name__=='__main__':
     if use_VI: simulator_kwd_args['propagate_uq'] = VI_propagate_UQ
 
     make_gating_net = EqualizedFieldGatingNet if use_normalized_MoE else FieldGatingNet
-    make_baseline_expert = DampingExpert if use_damping_expert else ZeroExpert
+    make_baseline_expert = functools.partial(DampingExpert, damping_coef=1/simulator_kwd_args['dt']) if use_damping_expert else ZeroExpert
     model = SimModelClass(n_inputs=ndims, n_outputs=ndims, ndims=ndims, n_experts=n_experts, n_layers=n_layers, hidden_channels=n_filters, n_steps=time_chunking-1,
                           weight_decay=weight_decay, lr=lr, one_cycle=one_cycle, three_phase=three_phase, RLoP=RLoP, RLoP_factor=RLoP_factor, RLoP_patience=RLoP_patience,
                           trig_encodings=use_trig, grid_inputs=use_grid_inputs, hidden_norm_groups=hidden_norm_groups, out_norm_groups=out_norm_groups,
