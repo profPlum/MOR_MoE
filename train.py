@@ -31,6 +31,7 @@ disable_filter=bool(int(os.environ.get('DISABLE_FILTER', False))) # if True, no 
 dealias_before_quadratic=bool(int(os.environ.get('DEALIAS_BEFORE_QUADRATIC', False))) # if True, apply filt before u*u in PDE update
 apply_pde_filter_bottleneck=bool(int(os.environ.get('APPLY_PDE_FILTER_BOTTLENECK', True))) # if True, keep legacy low-pass bottleneck in PDE step
 use_normalized_MoE=bool(int(os.environ.get('USE_NORMALIZED_MOE', True)))
+use_damping_expert=bool(int(os.environ.get('USE_DAMPING_EXPERT', False)))
 use_CNN_experts=bool(int(os.environ.get('USE_CNN_EXPERTS', False)))
 use_WNO3d_experts=bool(int(os.environ.get('USE_WNO3D_EXPERTS', False))) # whether to use WNO3d as experts
 use_IUFNO_experts=bool(int(os.environ.get('USE_IUFNO_EXPERTS', False))) # IUFNO experts
@@ -88,7 +89,7 @@ if hasattr(torch._dynamo.config, 'recompile_limit'):
 # Import Custom Modules
 from MOR_Operator import MOR_Operator
 from lightning_utils import *
-from POU_net import FieldGatingNet, EqualizedFieldGatingNet
+from POU_net import FieldGatingNet, EqualizedFieldGatingNet, ZeroExpert, DampingExpert
 from JHTDB_sim_op import PPOU_NetSimulator, POU_NetSimulator
 from JHTDB_data_loading import JHTDBDataModule
 import model_agnostic_BNN
@@ -194,10 +195,12 @@ if __name__=='__main__':
     if use_VI: simulator_kwd_args['propagate_uq'] = VI_propagate_UQ
 
     make_gating_net = EqualizedFieldGatingNet if use_normalized_MoE else FieldGatingNet
+    make_baseline_expert = DampingExpert if use_damping_expert else ZeroExpert
     model = SimModelClass(n_inputs=ndims, n_outputs=ndims, ndims=ndims, n_experts=n_experts, n_layers=n_layers, hidden_channels=n_filters, n_steps=time_chunking-1,
                           weight_decay=weight_decay, lr=lr, one_cycle=one_cycle, three_phase=three_phase, RLoP=RLoP, RLoP_factor=RLoP_factor, RLoP_patience=RLoP_patience,
                           trig_encodings=use_trig, grid_inputs=use_grid_inputs, hidden_norm_groups=hidden_norm_groups, out_norm_groups=out_norm_groups,
-                          make_optim=make_optim, make_gating_net=make_gating_net, simulator_kwd_args=simulator_kwd_args, **optional_kwd_args)
+                          make_optim=make_optim, make_gating_net=make_gating_net, make_baseline_expert=make_baseline_expert,
+                          simulator_kwd_args=simulator_kwd_args, **optional_kwd_args)
     model = torch.compile(model)
 
     print(f'num model parameters: {utils.count_parameters(model):.5e}')
