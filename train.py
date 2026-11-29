@@ -211,7 +211,7 @@ if __name__=='__main__':
 
     job_name = os.environ.get("SLURM_JOB_NAME", 'JHTDB_MOR_MoE')
     version = os.environ.get("SLURM_JOB_ID", None)
-    wandb.login(key='251c77a548925cf7f08eecaf2b159ea8d49457c3')
+    wandb.login(key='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')
     logger = WandbLogger(project="MOR_MoE", name=job_name, version=version)
     logger.experiment.config.update({'grad_clip': gradient_clip_val, 'use_VI': use_VI, 'VI_counts_timestride_gap_data': VI_counts_timestride_gap_data,
                                      'use_manual_advection': use_manual_advection, 'dealias_before_quadratic': dealias_before_quadratic,
