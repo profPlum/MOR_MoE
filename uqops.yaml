@@ -19,7 +19,7 @@ dependencies:
   - triton==3.5.1
   - pip
   - pip:
-      - wandb==0.19.11
+      - wandb==0.31.2
       - pynvml==13.0.1
       - tqdm
       - papermill==2.6.0
