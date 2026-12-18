@@ -297,7 +297,7 @@ import model_agnostic_BNN
 class PPOU_net(POU_net): # Not really, it's POU+VI
     def __init__(self, n_inputs, n_outputs, train_dataset_size, *args, prior_cfg={}, **kwd_args):
         # we double output channels to have the sigma predictions too
-        super().__init__(n_inputs*2, n_outputs*2, *args, **kwd_args)
+        super().__init__(n_inputs, n_outputs*2, *args, **kwd_args)
 
         # since FNO forces breaking changes anyways we might as well properly reparameterize this (by moving it before model_agnostic_dnn_to_bnn)
         self._zero_expert_rho=nn.Parameter(torch.randn([1]))
@@ -308,11 +308,7 @@ class PPOU_net(POU_net): # Not really, it's POU+VI
         # add additional set of metrics for validating aleatoric UQ itself compared to error
         #self.val_UQ_metrics = MetricsModule(self, n_outputs, prefix='val_UQ_')
 
-    # original forward before probabilistic considerations
-    def forward(self, X, Y=None):
-        if Y is None: Y = torch.zeros(1,device=X.device, dtype=X.dtype).expand(*X.shape)
-        X = torch.cat([X,Y], axis=1)
-
+    def forward(self, X):
         # this context works recursively
         with self.gating_net.cached_gating_weights():
             mu_pred, rho_pred = super().forward(X, apply_output_bounds=False).tensor_split(2, dim=1)

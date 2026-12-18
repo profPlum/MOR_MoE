@@ -49,12 +49,12 @@ use_trig = bool(int(os.environ.get('TRIG_ENCODINGS', True))) # Ravi's trig encod
 use_grid_inputs = bool(int(os.environ.get('GRID_INPUTS', 0))) # append positional encodings to inputs
 out_norm_groups = int(os.environ.get('OUT_NORM_GROUPS', 1)) # 0 or 1 or maybe 2 (whether or not to use output layer norm) keep it at one generally
 hidden_norm_groups = int(os.environ.get('HIDDEN_NORM_GROUPS', 1))
+propagate_hidden = bool(int(os.environ.get('PROPAGATE_HIDDEN', True))) # carry FNO hidden states across rollout steps
 
 # Bayesian settings
 use_VI = bool(int(os.environ.get('VI', True))) # whether to enable VI
 VI_counts_timestride_gap_data = bool(int(os.environ.get('VI_COUNTS_TIMESTRIDE_GAP_DATA', True))) # whether to count the gap data between timestrides in the dataset size for VI
 VI_prior_sigma=float(os.environ.get('VI_PRIOR_SIGMA', 0.2)) # this prior sigma almost matches he sigma of initialization
-VI_propagate_UQ = bool(int(os.environ.get('VI_PROPAGATE_UQ', True))) # whether to propagate uncertainty through recursive steps (can be off for control experiments)
 
 # NOTE: cosine+warmrestarts is the default scheduler (with T_max=1)
 one_cycle=bool(int(os.environ.get('ONE_CYCLE', True))) # scheduler
@@ -201,13 +201,13 @@ if __name__=='__main__':
         disable_filter=disable_filter, dealias_before_quadratic=dealias_before_quadratic,
         apply_pde_filter_bottleneck=apply_pde_filter_bottleneck)
     if use_manual_advection: simulator_kwd_args['u_b'] = dm.u_b
-    if use_VI: simulator_kwd_args['propagate_uq'] = VI_propagate_UQ
 
     make_gating_net = EqualizedFieldGatingNet if use_normalized_MoE else FieldGatingNet
     model = SimModelClass(n_inputs=ndims, n_outputs=ndims, ndims=ndims, n_experts=n_experts, n_layers=n_layers, hidden_channels=n_filters, n_steps=time_chunking-1,
                           weight_decay=weight_decay, lr=lr, one_cycle=one_cycle, three_phase=three_phase, RLoP=RLoP, RLoP_factor=RLoP_factor, RLoP_patience=RLoP_patience,
                           trig_encodings=use_trig, grid_inputs=use_grid_inputs, hidden_norm_groups=hidden_norm_groups, out_norm_groups=out_norm_groups,
-                          make_optim=make_optim, make_gating_net=make_gating_net, simulator_kwd_args=simulator_kwd_args, **optional_kwd_args)
+                          make_optim=make_optim, make_gating_net=make_gating_net, simulator_kwd_args=simulator_kwd_args,
+                          propagate_hidden=propagate_hidden, **optional_kwd_args)
     model = torch.compile(model)
 
     print(f'num model parameters: {utils.count_parameters(model):.5e}')
@@ -224,6 +224,7 @@ if __name__=='__main__':
     wandb.login(key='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')
     logger = WandbLogger(project="MOR_MoE", name=job_name, version=version)
     logger.experiment.config.update({'grad_clip': gradient_clip_val, 'use_VI': use_VI, 'VI_counts_timestride_gap_data': VI_counts_timestride_gap_data,
+                                     'propagate_hidden': propagate_hidden,
                                      'use_manual_advection': use_manual_advection, 'dealias_before_quadratic': dealias_before_quadratic,
                                      'apply_pde_filter_bottleneck': apply_pde_filter_bottleneck, 'use_IUFNO_Re590': use_IUFNO_Re590, 'seed': seed})
 

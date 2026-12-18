@@ -1,4 +1,5 @@
 import warnings
+from contextlib import contextmanager
 
 import torch
 import functools
@@ -7,6 +8,7 @@ import matplotlib.pyplot as plt
 import pytorch_lightning as L
 
 from lightning_utils import *
+from MOR_Operator import FNO
 from POU_net import POU_net, PPOU_net
 from JHTDB_data_loading import JHTDBDataModule
 
@@ -219,10 +221,6 @@ class _Sim(L.LightningModule):
 
 # For use with PPOU_net
 class _UQ_Sim(_Sim):
-    def __init__(self, *args, propagate_uq: bool=True, **kwd_args):
-        super().__init__(*args, **kwd_args)
-        self.propagate_uq = propagate_uq
-
     def genIC(self, from_LES=False):
         u0 = super(_UQ_Sim,self).genIC(from_LES=from_LES)
         if from_LES: u0 = u0[0] # remove unnecessary uq tensor
@@ -236,11 +234,9 @@ class _UQ_Sim(_Sim):
         if len(u.shape)==4: # all permute ops above assume 4 dims (before vmap)
             u = u[None] # add batch dim
 
-        #uq = None
-        uq = zero_uq = torch.zeros(1,device=u.device, dtype=u.dtype).expand(*u.shape)
+        uq = None
         for i in range(n):
-            if not self.propagate_uq: uq = zero_uq
-            u, uq = self.op.forward(self.vmap_NSupd(u), uq)
+            u, uq = self.op.forward(self.vmap_NSupd(u))
             if i%100==0 and (u.isnan().any() or uq.isnan().any()):
                 warnings.warn(f'Simulation has diverged into NaNs! At step: {i}')
             #assert not (u.isnan().any() or uq.isnan().any())
@@ -260,24 +256,42 @@ class _UQ_Sim(_Sim):
             u_outputs = maybe_squeeze(fancy_stack(u_outputs))
             uq_outputs = maybe_squeeze(fancy_stack(uq_outputs))
             return u_outputs, uq_outputs
-        else: return maybe_squeeze(u), maybe_squeeze(uq)
+        if uq is None: # no steps taken
+            uq = u.new_zeros(1).expand_as(u)
+        return maybe_squeeze(u), maybe_squeeze(uq)
 
 class POU_NetSimulator(POU_net):
     ''' Combines the POU_net with the raw Sim[ulator] class (internally). '''
     Sim=_Sim # Sim class for this class (e.g. Sim or Sim_UQ)
-    def __init__(self, *args, n_steps: int, simulator_kwd_args: {}, **kwd_args):
+    def __init__(self, *args, n_steps: int, simulator_kwd_args: {}, propagate_hidden: bool=False, **kwd_args):
         super().__init__(*args, **kwd_args)
         self.simulator = self.Sim(**simulator_kwd_args)
         assert issubclass(self.Sim, _Sim) # should be a descendant of Sim (sanity check)
         self.simulator.set_operator(super()) # this will internally call super().forward(X)
         self.n_steps = n_steps # n timesteps for PDE evolution
+        self.propagate_hidden = propagate_hidden
+
+    @contextmanager
+    def propagate_hidden_states(self):
+        if not self.propagate_hidden:
+            yield
+            return
+        assert all(isinstance(expert, FNO) for expert in self.experts), (
+            'Hidden-state propagation requires FNO experts. Set PROPAGATE_HIDDEN=0 for other experts.')
+        try:
+            for expert in self.experts:
+                expert.hidden_state = 0
+            yield
+        finally:
+            for expert in self.experts:
+                expert.hidden_state = None
 
     def forward(self, X, n_steps: int=None, intermediate_outputs=True, **kwd_args):
         #NOTE: X.shape==[batch, channel, x, y, z]
 
         # by caching the gating weights we optimize memory & time
         # also it is safe because there are no optimization steps inside a forward!
-        with self.gating_net.cached_gating_weights():
+        with self.gating_net.cached_gating_weights(), self.propagate_hidden_states():
             if n_steps is None: n_steps=self.n_steps
             return self.simulator.evolve(X, n=n_steps, intermediate_outputs=intermediate_outputs, **kwd_args)
             # evolve has now been vmapped internally!

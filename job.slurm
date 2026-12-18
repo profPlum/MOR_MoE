@@ -80,7 +80,6 @@ export DROPOUT=0.0 # maybe this makes VI redundant?
 export VI=0 # use VI or not (in bash binary booleans have the best support for boolean logic)
 export VI_PRIOR_SIGMA=0.2 # approximately reflects the values of sigma at initialization
 export VI_COUNTS_TIMESTRIDE_GAP_DATA=1 # whether to count the gap data between timestrides in the dataset size for VI
-export VI_PROPAGATE_UQ=1 # whether to propagate uncertainty through the LES model across timesteps (as additional input channels)
 export USE_IUFNO_DATASET=0 # 1 = IUFNO npy instead of JHTDB
 export USE_IUFNO_RE590=0 # 1 = /data2/data30_re590_64_65_32_real.npy (29/30 groups), 0 = Re180 data_mave (20/21)
 export TIME_STRIDE=4 # must be integer-valued, automatically disabled when USE_IUFNO_DATASET=1
@@ -119,6 +118,9 @@ source experiment_configs/everything.sh # NO-OP b/c everything is already the de
 #source experiment_configs/everything_for_WNO_comparison.sh # 800 epochs
 #source experiment_configs/WNO.sh # runs for *800* epochs on 64x16x64
 #source experiment_configs/WNO+LN.sh # runs for *800* epochs on 64x16x64
+
+# Default to hidden-state propagation for FNO experts only; allow an explicit override.
+export PROPAGATE_HIDDEN=${PROPAGATE_HIDDEN:-$((! (USE_CNN_EXPERTS || USE_WNO3D_EXPERTS || USE_IUFNO_EXPERTS)))}
 
 # optional modifiers; first one is 'small' jobs that fit on one GPU
 if ((USE_IUFNO_DATASET)); then

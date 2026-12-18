@@ -105,6 +105,8 @@ class FNO(BasicLightningRegressor):
     Essentially a stack of MORLayer-Nd layers + skip connections.
     Skip-connections are important to overcome the low-pass bottleneck!
     """
+    hidden_state = None
+
     def __init__(self, in_channels=1, out_channels=1, hidden_channels=32, n_layers=4, hidden_norm_groups=1, out_norm_groups=1, **kwd_args):
         super().__init__()
         assert n_layers>=3
@@ -118,9 +120,13 @@ class FNO(BasicLightningRegressor):
         self.final_skip_normalization = ToggleableGroupNorm(hidden_norm_groups, hidden_channels)
     def forward(self, X):
         X = self.layers[0](X) # lifting layer
+        if self.hidden_state is not None:
+            X = X + self.hidden_state
         for layer in self.layers[1:-1]:
             X=layer(X)+X # skip connections
         X = self.final_skip_normalization(X) # final skip connection normalization (there are no more skip blocks to do it)
+        if self.hidden_state is not None:
+            self.hidden_state = X
         return self.layers[-1](X) # projection layer
 
 MOR_Operator = FNO # alias for backwards compatibility
