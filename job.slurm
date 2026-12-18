@@ -15,6 +15,8 @@
 # ##SBATCH --signal=SIGUSR1@90
 # ##SBATCH --time=1-00:00:00                    # Maximum runtime (HH:MM:SS)
 
+RANDOM=$SLURM_JOB_ID
+
 # Load modules or environment
 . ~/.bashrc
 conda activate uqops # now uqops is uqops-dynamo
@@ -125,8 +127,6 @@ if ((USE_IUFNO_DATASET)); then
 else # (incompatible with WNO striding)
     ((!USE_WNO3D_EXPERTS)) && { BATCH_SIZE=$((BATCH_SIZE*4)) STRIDE=1.47 FAST_DATALOADERS=1; } # simulate 4 nodes, S=1.47 for 68 GB mem target & near 88% utilization
 fi
-#export HIDDEN_NORM_GROUPS=1
-#export OUT_NORM_GROUPS=1
 #export SEED=$RANDOM # random behavior (but consistent splitting)
 #export MAX_EPOCHS=10
 
